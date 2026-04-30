@@ -13,6 +13,7 @@ class Game {
   private lastTime: number = 0;
   private animationId: number | null = null;
   private particles: Particle[] = [];
+  private lastPenguinY: number = 0;
 
   constructor() {
     this.canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
@@ -422,6 +423,8 @@ class Game {
       block.destroyed = true;
       this.gameState.score += Config.ICE_BLOCK_DESTROY_POINTS;
       this.createParticles(block.x + block.width / 2, block.y, '#81d4fa');
+      
+      this.checkPlatformSupport();
     } else if (block.health <= 1) {
       block.cracked = true;
     }
@@ -477,10 +480,12 @@ class Game {
     }
 
     if (this.penguin.isFalling) {
+      this.lastPenguinY = this.penguin.y;
       this.penguin.velocityY += 0.5;
       this.penguin.y += this.penguin.velocityY;
       this.checkFallCollision();
     } else {
+      this.lastPenguinY = this.penguin.y;
       this.checkPlatformSupport();
     }
   }
@@ -492,50 +497,112 @@ class Game {
       return;
     }
 
+    const penguinLeft = this.penguin.x;
+    const penguinRight = this.penguin.x + this.penguin.width;
     const penguinCenterX = this.penguin.x + this.penguin.width / 2;
+    
     let isSupported = false;
+    let platformY: number | null = null;
 
     for (const block of currentPlatform.iceBlocks) {
       if (block.destroyed) continue;
 
-      if (penguinCenterX >= block.x && penguinCenterX <= block.x + block.width) {
+      platformY = block.y;
+
+      const blockLeft = block.x;
+      const blockRight = block.x + block.width;
+
+      if (penguinCenterX >= blockLeft && penguinCenterX <= blockRight) {
         isSupported = true;
-        this.penguin.y = block.y - this.penguin.height;
         break;
+      }
+
+      if (!(penguinRight <= blockLeft || penguinLeft >= blockRight)) {
+        if (penguinCenterX < blockLeft) {
+          const overlap = penguinRight - blockLeft;
+          if (overlap > this.penguin.width * 0.3) {
+            isSupported = true;
+            break;
+          }
+        } else if (penguinCenterX > blockRight) {
+          const overlap = blockRight - penguinLeft;
+          if (overlap > this.penguin.width * 0.3) {
+            isSupported = true;
+            break;
+          }
+        }
       }
     }
 
-    if (!isSupported) {
+    if (isSupported && platformY !== null) {
+      this.penguin.y = platformY - this.penguin.height;
+    } else {
       this.penguin.isFalling = true;
       this.penguin.velocityY = 0;
     }
   }
 
   private checkFallCollision(): void {
-    const nextPlatformIndex = this.penguin.currentPlatform + 1;
-    const nextPlatform = this.platforms[nextPlatformIndex];
-
     const penguinBottom = this.penguin.y + this.penguin.height;
+    const lastPenguinBottom = this.lastPenguinY + this.penguin.height;
     const penguinCenterX = this.penguin.x + this.penguin.width / 2;
 
-    if (nextPlatform) {
-      for (const block of nextPlatform.iceBlocks) {
-        if (block.destroyed) continue;
+    const startPlatform = this.penguin.currentPlatform + 1;
 
-        if (penguinCenterX >= block.x && penguinCenterX <= block.x + block.width) {
-          if (penguinBottom >= block.y) {
-            this.penguin.currentPlatform = nextPlatformIndex;
-            this.penguin.isFalling = false;
-            this.penguin.velocityY = 0;
-            this.penguin.y = block.y - this.penguin.height;
-            return;
+    for (let platformIndex = startPlatform; platformIndex < this.platforms.length; platformIndex++) {
+      const platform = this.platforms[platformIndex];
+      const platformY = platform.y;
+
+      const crossedThisFrame = lastPenguinBottom <= platformY && penguinBottom >= platformY;
+      const isPastPlatform = penguinBottom >= platformY;
+
+      if (crossedThisFrame || isPastPlatform) {
+        let targetBlock: Types.IceBlock | null = null;
+        let minDistance = Infinity;
+
+        for (const block of platform.iceBlocks) {
+          if (block.destroyed) continue;
+
+          const blockCenterX = block.x + block.width / 2;
+          const distance = Math.abs(penguinCenterX - blockCenterX);
+
+          if (penguinCenterX >= block.x && penguinCenterX <= block.x + block.width) {
+            if (distance < minDistance) {
+              minDistance = distance;
+              targetBlock = block;
+            }
           }
         }
+
+        if (targetBlock) {
+          this.penguin.currentPlatform = platformIndex;
+          this.penguin.isFalling = false;
+          this.penguin.velocityY = 0;
+          this.penguin.y = targetBlock.y - this.penguin.height;
+          
+          this.alignPenguinToBlock(targetBlock);
+          return;
+        }
+
+        this.penguin.currentPlatform = platformIndex;
       }
     }
 
     if (this.penguin.y > Config.CANVAS_HEIGHT) {
       this.takeDamage();
+    }
+  }
+
+  private alignPenguinToBlock(block: Types.IceBlock): void {
+    const penguinLeft = this.penguin.x;
+    const penguinRight = this.penguin.x + this.penguin.width;
+    const blockLeft = block.x;
+    const blockRight = block.x + block.width;
+
+    if (penguinLeft < blockLeft) {
+      this.penguin.x = blockLeft;
+    } else if (penguinRight > blockRight) {
+      this.penguin.x = blockRight - this.penguin.width;
     }
   }
 

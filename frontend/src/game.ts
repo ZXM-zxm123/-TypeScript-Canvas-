@@ -13,6 +13,7 @@ class Game {
   private lastTime: number = 0;
   private animationId: number | null = null;
   private particles: Particle[] = [];
+  private lastPenguinY: number = 0;
 
   constructor() {
     this.canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
@@ -422,6 +423,8 @@ class Game {
       block.destroyed = true;
       this.gameState.score += Config.ICE_BLOCK_DESTROY_POINTS;
       this.createParticles(block.x + block.width / 2, block.y, '#81d4fa');
+      
+      this.checkPlatformSupport();
     } else if (block.health <= 1) {
       block.cracked = true;
     }
@@ -477,10 +480,12 @@ class Game {
     }
 
     if (this.penguin.isFalling) {
+      this.lastPenguinY = this.penguin.y;
       this.penguin.velocityY += 0.5;
       this.penguin.y += this.penguin.velocityY;
       this.checkFallCollision();
     } else {
+      this.lastPenguinY = this.penguin.y;
       this.checkPlatformSupport();
     }
   }
@@ -512,24 +517,37 @@ class Game {
   }
 
   private checkFallCollision(): void {
-    const nextPlatformIndex = this.penguin.currentPlatform + 1;
-    const nextPlatform = this.platforms[nextPlatformIndex];
-
     const penguinBottom = this.penguin.y + this.penguin.height;
+    const lastPenguinBottom = this.lastPenguinY + this.penguin.height;
     const penguinCenterX = this.penguin.x + this.penguin.width / 2;
 
-    if (nextPlatform) {
-      for (const block of nextPlatform.iceBlocks) {
-        if (block.destroyed) continue;
+    const startPlatform = this.penguin.currentPlatform + 1;
 
-        if (penguinCenterX >= block.x && penguinCenterX <= block.x + block.width) {
-          if (penguinBottom >= block.y) {
-            this.penguin.currentPlatform = nextPlatformIndex;
+    for (let platformIndex = startPlatform; platformIndex < this.platforms.length; platformIndex++) {
+      const platform = this.platforms[platformIndex];
+      const platformY = platform.y;
+
+      const crossedThisFrame = lastPenguinBottom <= platformY && penguinBottom >= platformY;
+      const isPastPlatform = penguinBottom >= platformY;
+
+      if (crossedThisFrame || isPastPlatform) {
+        let landed = false;
+
+        for (const block of platform.iceBlocks) {
+          if (block.destroyed) continue;
+
+          if (penguinCenterX >= block.x && penguinCenterX <= block.x + block.width) {
+            this.penguin.currentPlatform = platformIndex;
             this.penguin.isFalling = false;
             this.penguin.velocityY = 0;
             this.penguin.y = block.y - this.penguin.height;
+            landed = true;
             return;
           }
+        }
+
+        if (!landed) {
+          this.penguin.currentPlatform = platformIndex;
         }
       }
     }

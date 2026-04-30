@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>企鹅敲冰块</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: white;
+    }
+    
+    #gameContainer {
+      position: relative;
+    }
+    
+    #gameCanvas {
+      border: 3px solid #4fc3f7;
+      border-radius: 8px;
+      box-shadow: 0 0 30px rgba(79, 195, 247, 0.4);
+    }
+    
+    #ui {
+      margin-top: 15px;
+      display: flex;
+      gap: 30px;
+      font-size: 18px;
+    }
+    
+    #ui div {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    
+    #menu, #gameOver, #loginForm {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0, 0, 0, 0.9);
+      padding: 40px;
+      border-radius: 16px;
+      text-align: center;
+      border: 2px solid #4fc3f7;
+      box-shadow: 0 0 40px rgba(79, 195, 247, 0.5);
+      min-width: 350px;
+    }
+    
+    #menu h1, #gameOver h1 {
+      color: #4fc3f7;
+      margin-bottom: 30px;
+      font-size: 2.5em;
+      text-shadow: 0 0 10px rgba(79, 195, 247, 0.5);
+    }
+    
+    #menu button, #gameOver button, #loginForm button {
+      background: linear-gradient(135deg, #4fc3f7 0%, #29b6f6 100%);
+      border: none;
+      color: white;
+      padding: 15px 40px;
+      font-size: 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      margin: 10px;
+      transition: all 0.3s ease;
+      font-weight: bold;
+    }
+    
+    #menu button:hover, #gameOver button:hover, #loginForm button:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 20px rgba(79, 195, 247, 0.6);
+    }
+    
+    #loginForm input {
+      display: block;
+      width: 100%;
+      padding: 12px 15px;
+      margin: 10px 0;
+      border: 2px solid rgba(79, 195, 247, 0.3);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      color: white;
+      font-size: 16px;
+    }
+    
+    #loginForm input:focus {
+      outline: none;
+      border-color: #4fc3f7;
+      background: rgba(255, 255, 255, 0.1);
+    }
+    
+    #userInfo {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 10px 15px;
+      border-radius: 8px;
+      color: #4fc3f7;
+      font-size: 14px;
+    }
+    
+    #leaderboard {
+      margin-top: 20px;
+      text-align: left;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    
+    #leaderboard h3 {
+      color: #4fc3f7;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+    
+    #leaderboard div {
+      padding: 8px 12px;
+      margin: 5px 0;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+    
+    #leaderboard .rank-1 { background: rgba(255, 215, 0, 0.2); }
+    #leaderboard .rank-2 { background: rgba(192, 192, 192, 0.2); }
+    #leaderboard .rank-3 { background: rgba(205, 127, 50, 0.2); }
+    
+    .hidden {
+      display: none !important;
+    }
+    
+    #instructions {
+      margin-top: 20px;
+      font-size: 14px;
+      color: #aaa;
+      line-height: 1.6;
+    }
+    
+    #finalScore {
+      font-size: 2em;
+      color: #ffd700;
+      margin: 20px 0;
+    }
+    
+    #highScore {
+      color: #4fc3f7;
+      margin-bottom: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div id="gameContainer">
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+    <div id="ui" class="hidden">
+      <div>分数: <span id="score">0</span></div>
+      <div>生命: <span id="lives">❤️❤️❤️</span></div>
+      <div>关卡: <span id="level">1</span></div>
+    </div>
+    <div id="userInfo" class="hidden">
+      玩家: <span id="username"></span> | <button id="logoutBtn" style="background: none; border: none; color: #ff6b6b; cursor: pointer; margin-left: 10px;">退出</button>
+    </div>
+    
+    <div id="menu">
+      <h1>🐧 企鹅敲冰块</h1>
+      <button id="playBtn">开始游戏</button>
+      <button id="loginBtn">登录/注册</button>
+      <button id="leaderboardBtn">排行榜</button>
+      <div id="instructions">
+        <p>🎮 操作说明：</p>
+        <p>← → 移动企鹅</p>
+        <p>空格键 敲击冰块</p>
+        <p>🐟 收集鱼获得分数</p>
+        <p>⚠️ 避开海豹！</p>
+      </div>
+    </div>
+    
+    <div id="loginForm" class="hidden">
+      <h2>登录 / 注册</h2>
+      <input type="text" id="loginUsername" placeholder="用户名" autocomplete="username">
+      <input type="password" id="loginPassword" placeholder="密码" autocomplete="current-password">
+      <button id="doLoginBtn">登录</button>
+      <button id="doRegisterBtn">注册</button>
+      <button id="backBtn" style="background: rgba(255,255,255,0.1);">返回</button>
+    </div>
+    
+    <div id="gameOver" class="hidden">
+      <h1>游戏结束</h1>
+      <div id="finalScore">0</div>
+      <div id="highScore">最高分: 0</div>
+      <button id="restartBtn">重新开始</button>
+      <button id="menuBtn">返回菜单</button>
+      <div id="leaderboard" class="hidden"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./dist/game.js"></script>
+</body>
+</html>

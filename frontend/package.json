@@ -1,0 +1,17 @@
+{
+  "name": "penguin-ice-breaker",
+  "version": "1.0.0",
+  "description": "Penguin Ice Breaker Game",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "start": "npx http-server -p 8080"
+  },
+  "keywords": ["game", "canvas", "typescript"],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.0.0"
+  }
+}
